@@ -134,11 +134,6 @@
 <body>
 
   <div class="game">
-    <form id="resultsForm" action="https://script.google.com/macros/s/AKfycbzAWoISxJwc8Q4Z4IMV7SY_k-H_YIyB-2OsSgHuGkDGq0tFtzVMibxBfb7ic0Lzva8H/exec" method="POST" target="hiddenFrame">
-      <input type="hidden" name="player_id" id="formPlayerId">
-      <input type="hidden" name="time_sec" id="formTimeSec">
-      <input type="hidden" name="found_bones" id="formFoundBones">
-    </form>
     <iframe name="hiddenFrame" style="display:none;"></iframe>
     <!-- Экран ввода номера игрока -->
     <div id="startScreen">
@@ -446,30 +441,42 @@
         clearInterval(game.timer);
         stepInfo.textContent = 'Игра завершена.';
         timerEl.textContent = formatTime(totalSec);
-
+      
         // Логируем перед отправкой
         console.log('Отправляем:', game.playerId, totalSec, game.foundBones);
-
-        // Заполняем форму
-        document.getElementById('formPlayerId').value   = game.playerId;
-        document.getElementById('formTimeSec').value    = totalSec;
-        document.getElementById('formFoundBones').value = game.foundBones;
-
-        // Проверяем, что заполнилось
-        console.log('Форма заполнена:', {
-          player_id: document.querySelector('#formPlayerId').value,
-          time_sec: document.querySelector('#formTimeSec').value,
-          found_bones: document.querySelector('#formFoundBones').value
+      
+        // 🔥 SUPABASE - НОВЫЙ КОД
+        const result = {
+          player_id: game.playerId,
+          time_sec: totalSec,
+          found_bones: game.foundBones,
+          created_at: new Date().toISOString()
+        };
+      
+        fetch('https://jelkftyaywbvvlmpkekc.supabase.co/rest/v1/game_stats', {
+          method: 'POST',
+          headers: {
+            'apikey': 'sb_publishable_UGRWKfSQaUkzmviyYv6jZg_ISamsJnr',
+            'Authorization': 'Bearer sb_publishable_UGRWKfSQaUkzmviyYv6jZg_ISamsJnr',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(result)
+        })
+        .then(res => res.json())
+        .then(data => {
+          console.log('✅ Supabase OK:', data);
+          msgEl.textContent += ' ✅ Статистика отправлена в Supabase!';
+        })
+        .catch(err => {
+          console.error('❌ Supabase error:', err);
+          msgEl.textContent += ' ❌ Ошибка отправки';
         });
-
-        document.getElementById('resultsForm').submit();
-
-        msgEl.textContent += ' Отправлено в Google Sheets.';
+      
       } else {
         const names = { path: 'Тропа', tree: 'Дерево', pit: 'Яма', bone: 'Кости' };
         stepInfo.textContent = `Шаг 1: ${names[game.expectedSections[0]]}`;
       }
-    }
+
 
     // --- Запуск игры ---
     function startGame() {
