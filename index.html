@@ -442,40 +442,43 @@
         stepInfo.textContent = 'Игра завершена.';
         timerEl.textContent = formatTime(totalSec);
       
-        // Логируем перед отправкой
-        console.log('Отправляем:', game.playerId, totalSec, game.foundBones);
-      
-        // 🔥 SUPABASE - НОВЫЙ КОД
+        // 🔥 ЛОГИ + SUPABASE (ПОЛНЫЙ БЛОК)
         const result = {
           player_id: game.playerId,
           time_sec: totalSec,
-          found_bones: game.foundBones,
-          created_at: new Date().toISOString()
+          found_bones: game.foundBones
         };
+      
+        console.log('🔥 ОТПРАВЛЯЕМ:', result);
       
         fetch('https://jelkftyaywbvvlmpkekc.supabase.co/rest/v1/game_stats', {
           method: 'POST',
           headers: {
             'apikey': 'sb_publishable_UGRWKfSQaUkzmviyYv6jZg_ISamsJnr',
-            'Authorization': 'Bearer sb_publishable_UGRWKfSQaUkzmviyYv6jZg_ISamsJnr',
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
           },
           body: JSON.stringify(result)
         })
-        .then(res => res.json())
-        .then(data => {
-          console.log('✅ Supabase OK:', data);
+        .then(res => {
+          console.log('📡 STATUS:', res.status);
+          console.log('📡 OK:', res.ok);
+          return res.text();
+        })
+        .then(text => {
+          console.log('✅ RESPONSE:', text);
           msgEl.textContent += ' ✅ Статистика отправлена в Supabase!';
         })
         .catch(err => {
-          console.error('❌ Supabase error:', err);
-          msgEl.textContent += ' ❌ Ошибка отправки';
+          console.log('❌ ERROR:', err);
+          msgEl.textContent += ' ❌ Ошибка: ' + err.message;
         });
       
       } else {
         const names = { path: 'Тропа', tree: 'Дерево', pit: 'Яма', bone: 'Кости' };
         stepInfo.textContent = `Шаг 1: ${names[game.expectedSections[0]]}`;
       }
+
 
 
     // --- Запуск игры ---
