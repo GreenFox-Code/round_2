@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Green Fox "Кости"</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      color: #0f0;
+      font-family: monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .game {
+      width: 100%;
+      max-width: 480px;
+      border: 2px solid #0f0;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.9);
+      padding: 15px;
+      box-shadow: 0 0 15px rgba(0, 255, 0, 0.5);
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+
+    #stepInfo, #timer {
+      color: #0f0;
+    }
+
+    #msg {
+      margin-top: 10px;
+      color: #0f0;
+    }
+
+    .sections {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .section {
+      border: 1px solid #0f0;
+      border-radius: 8px;
+      padding: 5px;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.8);
+    }
+
+    .section-label {
+      color: #0f0;
+      font-size: 14px;
+      margin-bottom: 5px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .card {
+      aspect-ratio: 1 / 1;
+      background: #000;
+      border: 1px solid #0f0;
+      border-radius: 5px;
+      font-size: 16px;
+      color: #0f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    .card.open {
+      box-shadow: 0 0 8px #0f0;
+      transform: scale(0.98);
+    }
+
+    .card.matched {
+      box-shadow: 0 0 10px #00ff88;
+      border: 2px solid #00ff88;
+    }
+
+    .card.bone {
+      font-size: 18px;
+    }
+
+    .card.empty {
+      font-size: 16px;
+      color: #0f0;
+    }
+
+    .card-icon {
+      font-size: 18px;
+    }
+
+    .controls {
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    button {
+      background: #111;
+      color: #0f0;
+      border: 1px solid #0f0;
+      font-size: 22px;
+      padding: 10px 15px;
+      margin: 5px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    button:active {
+      background: #0f0;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game">
+    <form id="resultsForm" action="https://script.google.com/macros/s/AKfycbzAWoISxJwc8Q4Z4IMV7SY_k-H_YIyB-2OsSgHuGkDGq0tFtzVMibxBfb7ic0Lzva8H/exec" method="POST" target="hiddenFrame">
+      <input type="hidden" name="player_id" id="formPlayerId">
+      <input type="hidden" name="time_sec" id="formTimeSec">
+      <input type="hidden" name="found_bones" id="formFoundBones">
+    </form>
+    <iframe name="hiddenFrame" style="display:none;"></iframe>
+    <!-- Экран ввода номера игрока -->
+    <div id="startScreen">
+      <h1 style="font-size:24px; color:#0f0;">Green Fox p.2</h1>
+      <p style="margin:10px 0; color:#0f0;">Введите номер игрока:</p>
+      <input type="number" id="playerIdInput" style="background:#111; color:#0f0; border:1px solid #0f0; padding:8px; width:120px; text-align:center; font-size:18px;">
+      <br><br>
+      <button id="startBtn">Начать</button>
+    </div>
+
+    <!-- Игровое поле -->
+    <div id="gameScreen" style="display:none;">
+
+      <div class="top">
+        <span id="stepInfo">Шаг 1: Тропа</span>
+        <span id="timer">00:00</span>
+      </div>
+
+      <p id="msg"></p>
+
+      <div class="sections">
+        <!-- Тропа -->
+        <div class="section">
+          <div class="section-label">Тропа 🛤</div>
+          <div class="grid" id="pathGrid"></div>
+        </div>
+        <!-- Дерево -->
+        <div class="section">
+          <div class="section-label">Дерево 🌲</div>
+          <div class="grid" id="treeGrid"></div>
+        </div>
+        <!-- Яма -->
+        <div class="section">
+          <div class="section-label">Яма 🕳️</div>
+          <div class="grid" id="pitGrid"></div>
+        </div>
+        <!-- Кости -->
+        <div class="section">
+          <div class="section-label">Кости 🦴</div>
+          <div class="grid" id="boneGrid"></div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px; font-size:14px; color:#0f0;">
+        Найдено костей:
+        <span id="bonesFound">0</span> / 6
+      </div>
+
+      <div class="controls">
+        <button id="resetBtn">Заново</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+    // URL твоего Google Apps Script
+    const GOOGLE_SCRIPT_URL =
+      'https://script.google.com/macros/s/AKfycbzAWoISxJwc8Q4Z4IMV7SY_k-H_YIyB-2OsSgHuGkDGq0tFtzVMibxBfb7ic0Lzva8H/exec';
+
+    // цвета для комбинаций
+    const BONE_COLORS = [
+      '#00ff88', '#00ccff', '#ffcc00', '#ff6600', '#ff0066',
+      '#9900ff', '#33cc99', '#ffee00', '#ff7777', '#77ffff', '#bb77ff', '#00ffcc'
+    ];
+
+    const PICK_COLOR   = '#00ffcc';  // цвет при клике / сборе цепочки
+    const ERROR_COLOR  = '#ff6666';  // цвет при ошибке
+
+    let game = {
+      playerId: null,
+      startTime: 0,
+      timer: null,
+      step: 0,
+      chain: [],
+      expectedSections: ['path', 'tree', 'pit', 'bone'],
+      foundBones: 0,
+      totalBones: 6,
+      bonesSequence: [],
+      sections: { path: [], tree: [], pit: [], bone: [] },
+      cards: {}
+    };
+
+    // ГЛОБАЛЬНЫЕ DOM-ЭЛЕМЕНТЫ
+    let startScreen, gameScreen, playerIdInput, startBtn, resetBtn;
+    let stepInfo, timerEl, msgEl, bonesFoundEl;
+    let grids;
+
+    // формат времени mm:ss
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+      const s = (seconds % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // создание 3×3 сетки карточек для секции
+    function createGrid(section, container) {
+      const iconMap = {
+        path: '🛤',
+        tree: '🌲',
+        pit:  '🕳️',
+        bone: '🦴'
+      };
+
+      for (let i = 1; i <= 9; i++) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.section = section;
+        card.dataset.index = i;
+        card.dataset.open = 'false';
+        card.dataset.matched = 'false';
+
+        const id = `${section}_${i}`;
+        card.id = id;
+
+        game.cards[id] = {
+          section,
+          index: i,
+          open: false,
+          matched: false,
+          colorIndex: null,
+          isBone: false,
+          isEmpty: false
+        };
+
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'card-icon';
+        iconSpan.textContent = iconMap[section];
+        card.appendChild(iconSpan);
+
+        card.addEventListener('click', () => {
+          if (game.cards[card.id]?.open) return;
+          handleCardClick(card);
+        });
+
+        container.appendChild(card);
+      }
+    }
+
+    // задаём 6 случайных позиций, где лежат кости в секции "bone"
+    function initBonePositions() {
+      const arr = Array.from({length: 9}, (_,i) => i+1);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i+1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      game.bonesSequence = arr.slice(0, 6);
+    }
+
+    // правильная последовательность индексов: 1→2→3→4, 2→3→4→5 и т.д.
+    function nextIdx(i) {
+      return (i % 9) + 1;
+    }
+
+    function isCorrectSequence(path, tree, pit, bone) {
+      return (
+        nextIdx(path.index) === tree.index &&
+        nextIdx(tree.index) === pit.index &&
+        nextIdx(pit.index) === bone.index
+      );
+    }
+
+    // помечаем 4 карточки (цепочку) как найденную и окрашиваем выбранным цветом
+    function markChainAsMatched(path, tree, pit, bone, colorIndex) {
+      const color = BONE_COLORS[colorIndex % BONE_COLORS.length];
+
+      for (let c of [path, tree, pit, bone]) {
+        const el = document.getElementById(`${c.section}_${c.index}`);
+        el.style.background = color;
+        el.style.border = `2px solid ${color}`;
+        el.style.color = '#000';
+        el.classList.add('matched');
+        c.matched = true;
+        c.colorIndex = colorIndex;
+      }
+    }
+
+    // открыть карточку (показать содержимое)
+    function openCard(cardEl, card, asBoneOrEmpty = false) {
+      cardEl.classList.add('open');
+      card.open = true;
+      cardEl.dataset.open = 'true';
+
+      if (!card.isBone && !card.isEmpty && !card.matched) {
+        cardEl.style.background = PICK_COLOR;
+        cardEl.style.color = '#000';
+      } else {
+        cardEl.style.background = '#000';
+        cardEl.style.color = '#0f0';
+      }
+
+      if (asBoneOrEmpty && card.isBone) {
+        cardEl.textContent = '🦴';
+      } else if (asBoneOrEmpty && card.isEmpty) {
+        cardEl.textContent = '⭕';
+      } else {
+        cardEl.innerHTML = '';
+        const icon = document.createElement('span');
+        icon.className = 'card-icon';
+        icon.textContent = {
+          path: '🛤',
+          tree: '🌲',
+          pit:  '🕳️',
+          bone: '🦴'
+        }[card.section];
+        cardEl.appendChild(icon);
+      }
+    }
+
+    // закрыть карточку (если не совпавшая)
+    function closeCard(cardEl, card) {
+      if (card.matched) return;
+
+      // сначала красим в цвет ошибки
+      cardEl.classList.remove('open', 'bone');
+      cardEl.style.background = ERROR_COLOR;
+      cardEl.style.color = '#000';
+      cardEl.style.border = '1px solid #000';
+
+      setTimeout(() => {
+        card.open = false;
+        cardEl.dataset.open = 'false';
+
+        cardEl.innerHTML = '';
+        const icon = document.createElement('span');
+        icon.className = 'card-icon';
+        icon.textContent = {
+          path: '🛤',
+          tree: '🌲',
+          pit:  '🕳️',
+          bone: '🦴'
+        }[card.section];
+        cardEl.appendChild(icon);
+
+        cardEl.style.background = '#000';
+        cardEl.style.color = '#0f0';
+        cardEl.style.border = '1px solid #0f0';
+      }, 300);
+    }
+
+    // клик по карточке
+    function handleCardClick(cardEl) {
+      const section = cardEl.dataset.section;
+      const idx = parseInt(cardEl.dataset.index, 10);
+      const card = game.cards[cardEl.id];
+
+      if (card.open && card.matched) return;
+
+      const expectedSection = game.expectedSections[game.step];
+      if (section !== expectedSection) return;
+
+      // нельзя выбрать две карты из одной секции в одной цепочке
+      for (let c of game.chain) {
+        if (c.section === section) return;
+      }
+
+      openCard(cardEl, card, card.isBone || card.isEmpty);
+      game.chain.push(card);
+      game.step++;
+
+      // если ещё не дошли до 4 карточек (Тропа → Дерево → Яма → Кости)
+      if (game.step < 4) {
+        const names = { path: 'Тропа', tree: 'Дерево', pit: 'Яма', bone: 'Кости' };
+        const next = game.expectedSections[game.step];
+        stepInfo.textContent = `Шаг ${game.step + 1}: ${names[next]}`;
+        return;
+      }
+
+      // берём 4 карточки текущей цепочки
+      const path = game.chain.find(c => c.section === 'path');
+      const tree = game.chain.find(c => c.section === 'tree');
+      const pit  = game.chain.find(c => c.section === 'pit');
+      const bone = game.chain.find(c => c.section === 'bone');
+
+      const correct = isCorrectSequence(path, tree, pit, bone);
+
+      if (correct) {
+        bone.isBone = game.bonesSequence.includes(bone.index);
+        bone.isEmpty = !bone.isBone;
+
+        markChainAsMatched(path, tree, pit, bone, bone.index - 1);
+
+        if (bone.isBone) {
+          game.foundBones++;
+          bonesFoundEl.textContent = game.foundBones;
+          msgEl.textContent = `Найдена кость №${game.foundBones} из 6.`;
+        } else {
+          msgEl.textContent = 'Комбинация верна, но яма пуста.';
+        }
+      } else {
+        // неправильная — закрываем все
+        for (let c of game.chain) {
+          const el = document.getElementById(`${c.section}_${c.index}`);
+          closeCard(el, c);
+        }
+        msgEl.textContent = 'Неправильная комбинация. Повторите.';
+      }
+
+      game.chain = [];
+      game.step = 0;
+
+      if (game.foundBones >= 6) {
+        const totalSec = Math.floor(Date.now() / 1000 - game.startTime);
+        clearInterval(game.timer);
+        stepInfo.textContent = 'Игра завершена.';
+        timerEl.textContent = formatTime(totalSec);
+
+        // Логируем перед отправкой
+        console.log('Отправляем:', game.playerId, totalSec, game.foundBones);
+
+        // Заполняем форму
+        document.getElementById('formPlayerId').value   = game.playerId;
+        document.getElementById('formTimeSec').value    = totalSec;
+        document.getElementById('formFoundBones').value = game.foundBones;
+
+        // Проверяем, что заполнилось
+        console.log('Форма заполнена:', {
+          player_id: document.querySelector('#formPlayerId').value,
+          time_sec: document.querySelector('#formTimeSec').value,
+          found_bones: document.querySelector('#formFoundBones').value
+        });
+
+        document.getElementById('resultsForm').submit();
+
+        msgEl.textContent += ' Отправлено в Google Sheets.';
+      } else {
+        const names = { path: 'Тропа', tree: 'Дерево', pit: 'Яма', bone: 'Кости' };
+        stepInfo.textContent = `Шаг 1: ${names[game.expectedSections[0]]}`;
+      }
+    }
+
+    // --- Запуск игры ---
+    function startGame() {
+      const pId = playerIdInput.value.trim();
+      if (!pId || isNaN(pId)) {
+        alert('Введите номер игрока (целое число).');
+        return;
+      }
+
+      game.playerId = parseInt(pId, 10);
+      game.startTime = Date.now() / 1000;
+      game.foundBones = 0;
+      game.step = 0;
+      game.chain = [];
+      clearInterval(game.timer);
+
+      // скрываем старт и показываем игровое поле
+      startScreen.style.display = 'none';
+      gameScreen.style.display = 'block';
+
+      bonesFoundEl.textContent = '0';
+      msgEl.textContent = '';
+
+      // очищаем сетки
+      ['pathGrid', 'treeGrid', 'pitGrid', 'boneGrid'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = '';
+      });
+
+      // пересоздаём сетки
+      createGrid('path', grids.path);
+      createGrid('tree', grids.tree);
+      createGrid('pit',  grids.pit);
+      createGrid('bone', grids.bone);
+      initBonePositions();
+
+      // запускаем таймер
+      game.timer = setInterval(() => {
+        const elapsed = Math.floor(Date.now() / 1000 - game.startTime);
+        timerEl.textContent = formatTime(elapsed);
+      }, 1000);
+
+      stepInfo.textContent = 'Шаг 1: Тропа';
+    }
+
+    // --- Сброс игры ---
+    function resetGame() {
+      clearInterval(game.timer);
+      gameScreen.style.display = 'none';
+      startScreen.style.display = 'block';
+      playerIdInput.value = '';
+      bonesFoundEl.textContent = '0';
+      msgEl.textContent = '';
+      stepInfo.textContent = 'Шаг 1: Тропа';
+    }
+
+    // --- Инициализация после загрузки DOM ---
+    document.addEventListener('DOMContentLoaded', function() {
+      // Инициализация глобальных DOM-элементов
+      startScreen   = document.getElementById('startScreen');
+      gameScreen    = document.getElementById('gameScreen');
+      playerIdInput = document.getElementById('playerIdInput');
+      startBtn      = document.getElementById('startBtn');
+      resetBtn      = document.getElementById('resetBtn');
+      stepInfo      = document.getElementById('stepInfo');
+      timerEl       = document.getElementById('timer');
+      msgEl         = document.getElementById('msg');
+      bonesFoundEl  = document.getElementById('bonesFound');
+    
+      grids = {
+        path: document.getElementById('pathGrid'),
+        tree: document.getElementById('treeGrid'),
+        pit:  document.getElementById('pitGrid'),
+        bone: document.getElementById('boneGrid')
+      };
+      
+      // Привязка кнопок
+      startBtn.addEventListener('click', startGame);
+      resetBtn.addEventListener('click', resetGame);
+    });
+  </script>
+</body>
+</html>
