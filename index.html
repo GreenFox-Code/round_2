@@ -267,7 +267,7 @@
 
         card.addEventListener('click', () => {
           if (game.cards[card.id]?.open) return;
-          handleCardClick(card);
+          handleCardClick(cardEl);
         });
 
         container.appendChild(card);
